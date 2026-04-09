@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phasor Explorer — Fourier Dot Product</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --bg2: #13151c;
+    --bg3: #1a1d27;
+    --bg4: #22263a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --muted: #7a7f96;
+    --accent: #5b8fff;
+    --accent2: #ff6b6b;
+    --accent3: #50e3c2;
+    --accent4: #f5a623;
+    --glow: rgba(91,143,255,0.15);
+    --font: 'Outfit', sans-serif;
+    --mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── TOP NAV ── */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-size: 0.75rem; font-weight: 500; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .logo span { color: var(--accent); }
+  .nav-tabs { display: flex; gap: 2px; }
+  .nav-tab {
+    padding: 0.35rem 1rem; font-size: 0.8rem; font-weight: 400;
+    color: var(--muted); border-radius: 6px; cursor: pointer;
+    border: none; background: none; font-family: var(--font);
+    transition: all 0.15s;
+  }
+  .nav-tab:hover { color: var(--text); background: var(--bg3); }
+  .nav-tab.active { color: var(--accent); background: rgba(91,143,255,0.1); }
+
+  /* ── LAYOUT ── */
+  main { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+
+  /* ── SECTION TITLES ── */
+  .section-title {
+    font-size: 0.65rem; font-weight: 500; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 0.75rem;
+    display: flex;
+    align-items: center; 
+    gap: 8px;          
+    white-space: nowrap;
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+  }
+  .card-sm { padding: 1rem 1.25rem; }
+
+  /* ── PAGE SECTIONS ── */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ══════════ PAGE 1: EXPLORER ══════════ */
+  .explorer-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr 280px;
+    grid-template-rows: auto auto;
+    gap: 1.25rem;
+  }
+  @media (max-width: 1100px) {
+    .explorer-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* Controls panel */
+  .controls-panel { display: flex; flex-direction: column; gap: 1rem; }
+
+  .control-group { margin-bottom: 0.75rem; }
+  .control-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 0.78rem; color: var(--muted); margin-bottom: 0.5rem;
+  }
+  .control-label strong { font-size: 0.85rem; color: var(--text); font-weight: 500; font-family: var(--mono); }
+
+  input[type=range] {
+    -webkit-appearance: none; width: 100%; height: 4px;
+    background: var(--bg4); border-radius: 2px; outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--accent);
+    cursor: pointer; border: 2px solid var(--bg2);
+    box-shadow: 0 0 8px rgba(91,143,255,0.5);
+  }
+  input[type=range].probe::-webkit-slider-thumb { background: var(--accent2); box-shadow: 0 0 8px rgba(255,107,107,0.5); }
+  input[type=range].phase::-webkit-slider-thumb { background: var(--accent3); box-shadow: 0 0 8px rgba(80,227,194,0.5); }
+
+  .chip-group { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 0.5rem; }
+  .chip {
+    padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.72rem;
+    font-weight: 400; cursor: pointer; border: 1px solid var(--border);
+    background: var(--bg3); color: var(--muted); transition: all 0.15s;
+    font-family: var(--font);
+  }
+  .chip:hover { border-color: var(--border2); color: var(--text); }
+  .chip.active { background: rgba(91,143,255,0.15); border-color: rgba(91,143,255,0.4); color: var(--accent); }
+  .chip.probe-chip.active { background: rgba(255,107,107,0.15); border-color: rgba(255,107,107,0.4); color: var(--accent2); }
+
+  /* Info Modal and Buttons */
+  .info-btn {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--border2);
+    background: var(--bg3);
+    color: var(--muted);
+    font-size: 0.65rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+  }
+
+  .info-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .info-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+  }
+
+  .info-modal.show {
+    display: flex;
+  }
+
+  .info-content {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    width: 420px;
+    max-width: 90%;
+  }
+
+  .info-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+  }
+
+  .info-header button {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  /* Metric row */
+  .metrics-row { 
+    display: grid; 
+    grid-template-columns: repeat(3, minmax(0, 1fr)); 
+    gap: 0.75rem; 
+    margin-top: 0.5rem; 
+    width: 100%;
+    table-layout: fixed; 
+    box-sizing: border-box;
+  }
+
+  .metric {
+    background: var(--bg3); 
+    border: 1px solid var(--border);
+    border-radius: 8px; 
+    padding: 0.75rem 0.1rem; 
+    text-align: center;
+    
+    min-width: 0; 
+    overflow: hidden; 
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .metric-label { 
+    font-size: 0.6rem; 
+    letter-spacing: 0.12em; 
+    text-transform: uppercase; 
+    color: var(--muted);
+    white-space: nowrap; 
+  }
+
+  .metric-value { 
+    font-size: 1.1rem;
+    font-weight: 500; 
+    margin-top: 0.25rem; 
+    font-family: var(--mono); 
+    
+    display: block;
+    width: 100%;
+    white-space: nowrap; 
+    overflow: hidden; 
+    text-overflow: ellipsis; 
+  }
+
+  .metric-value.mag { color: var(--accent4); }
+  .metric-value.phase { color: var(--accent3); }
+  .metric-value.dot { color: var(--accent); }
+
+  /* ── CANVAS AREAS ── */
+  canvas { display: block; }
+  .canvas-title {
+    font-size: 0.6rem; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center; 
+    gap: 8px;         
+    white-space: nowrap;
+  }
+
+  /* explanation box */
+  .explainer {
+    background: linear-gradient(135deg, rgba(91,143,255,0.05), rgba(80,227,194,0.05));
+    border: 1px solid rgba(91,143,255,0.15);
+    border-radius: 10px; padding: 1rem 1.25rem;
+    font-size: 0.8rem; line-height: 1.7; color: var(--muted);
+  }
+  .explainer strong { color: var(--text); font-weight: 500; }
+  .explainer .eq {
+    font-family: var(--mono); background: var(--bg3);
+    padding: 0.6rem 1rem; border-radius: 6px; margin: 0.75rem 0;
+    font-size: 0.75rem; color: var(--accent3); border-left: 2px solid var(--accent3);
+  }
+
+  /* ══════════ PAGE 2: CONCEPT ══════════ */
+  .concept-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .concept-full { grid-column: 1 / -1; }
+
+  .concept-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.5rem; position: relative; overflow: hidden;
+  }
+  .concept-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .concept-card.blue::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .concept-card.red::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .concept-card.teal::before { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .concept-card.amber::before { background: linear-gradient(90deg, var(--accent4), transparent); }
+
+  .concept-number {
+    font-size: 3rem; font-weight: 300; font-family: var(--mono);
+    color: var(--border2); position: absolute; top: 1rem; right: 1.5rem;
+    line-height: 1;
+  }
+  .concept-card h3 { font-size: 0.95rem; font-weight: 500; margin-bottom: 0.75rem; }
+  .concept-card p { font-size: 0.82rem; line-height: 1.75; color: var(--muted); }
+  .concept-card p strong { color: var(--text); }
+  .concept-eq {
+    font-family: var(--mono); background: var(--bg3); border-radius: 6px;
+    padding: 0.5rem 0.75rem; margin: 0.75rem 0; font-size: 0.73rem; color: var(--accent3);
+  }
+
+  /* step list */
+  .step-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1rem; }
+  .step-list li {
+    display: flex; gap: 0.75rem; align-items: flex-start;
+    font-size: 0.82rem; color: var(--muted); line-height: 1.6;
+  }
+  .step-num {
+    min-width: 22px; height: 22px; border-radius: 50%; display: flex;
+    align-items: center; justify-content: center; font-size: 0.65rem;
+    font-weight: 500; background: rgba(91,143,255,0.15); color: var(--accent);
+    font-family: var(--mono); flex-shrink: 0; margin-top: 1px;
+  }
+
+  /* ══════════ PAGE 3: QUIZ ══════════ */
+  .quiz-container { max-width: 680px; margin: 0 auto; }
+  .quiz-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 2rem; margin-bottom: 1.25rem;
+  }
+  .quiz-q { font-size: 1rem; font-weight: 400; line-height: 1.6; margin-bottom: 1.5rem; }
+  .quiz-options { display: flex; flex-direction: column; gap: 0.5rem; }
+  .quiz-opt {
+    padding: 0.7rem 1rem; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--bg3); cursor: pointer; font-size: 0.83rem;
+    color: var(--text); transition: all 0.15s; font-family: var(--font);
+    text-align: left;
+  }
+  .quiz-opt:hover:not(:disabled) { border-color: var(--border2); background: var(--bg4); }
+  .quiz-opt.correct { border-color: var(--accent3); background: rgba(80,227,194,0.08); color: var(--accent3); }
+  .quiz-opt.wrong { border-color: var(--accent2); background: rgba(255,107,107,0.08); color: var(--accent2); }
+  .quiz-feedback {
+    margin-top: 1rem; padding: 0.75rem 1rem; border-radius: 8px;
+    font-size: 0.8rem; line-height: 1.6; display: none;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { background: rgba(80,227,194,0.06); border: 1px solid rgba(80,227,194,0.2); color: var(--accent3); }
+  .quiz-feedback.wrong { background: rgba(255,107,107,0.06); border: 1px solid rgba(255,107,107,0.2); color: var(--accent2); }
+  .quiz-progress { display: flex; gap: 6px; margin-bottom: 1.5rem; }
+  .qp-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bg4); transition: background 0.2s; }
+  .qp-dot.done { background: var(--accent3); }
+  .qp-dot.active { background: var(--accent); }
+  .btn-next {
+    margin-top: 1rem; padding: 0.6rem 1.5rem; border-radius: 8px;
+    background: rgba(91,143,255,0.15); border: 1px solid rgba(91,143,255,0.3);
+    color: var(--accent); font-size: 0.82rem; cursor: pointer; font-family: var(--font);
+    transition: all 0.15s; display: none;
+  }
+  .btn-next.show { display: inline-block; }
+  .btn-next:hover { background: rgba(91,143,255,0.25); }
+  .score-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 14px; padding: 3rem 2rem; text-align: center; display: none;
+  }
+  .score-card.show { display: block; }
+  .score-big { font-size: 4rem; font-weight: 300; font-family: var(--mono); color: var(--accent); }
+  .score-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem; }
+  .btn-restart {
+    margin-top: 1.5rem; padding: 0.6rem 2rem; border-radius: 8px;
+    background: rgba(91,143,255,0.15); border: 1px solid rgba(91,143,255,0.3);
+    color: var(--accent); font-size: 0.82rem; cursor: pointer; font-family: var(--font);
+  }
+
+  /* INTRO BANNER */
+  .intro-banner {
+    background: linear-gradient(135deg, rgba(91,143,255,0.07), rgba(80,227,194,0.05));
+    border: 1px solid rgba(91,143,255,0.12);
+    border-radius: 12px; padding: 1.25rem 1.5rem;
+    display: flex; align-items: flex-start; gap: 1.25rem; margin-bottom: 1.5rem;
+  }
+  .intro-icon {
+    width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+    background: rgba(91,143,255,0.15); display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+  }
+  .intro-text { font-size: 0.8rem; line-height: 1.7; color: var(--muted); }
+  .intro-text strong { color: var(--text); font-weight: 500; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* ── TIME DOMAIN WAVEFORM PANEL ── */
+  .waveform-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .signal-legend { display: flex; gap: 1rem; margin-bottom: 0.5rem; font-size: 0.72rem; }
+  .leg { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  .playback-row { display: flex; align-items: center; gap: 0.75rem; margin-top: 0.5rem; }
+  .btn-play {
+    padding: 0.4rem 1.1rem; border-radius: 6px; font-size: 0.75rem;
+    background: rgba(91,143,255,0.12); border: 1px solid rgba(91,143,255,0.25);
+    color: var(--accent); cursor: pointer; font-family: var(--font); transition: all 0.15s;
+  }
+  .btn-play:hover { background: rgba(91,143,255,0.22); }
+  .btn-play.running { background: rgba(255,107,107,0.12); border-color: rgba(255,107,107,0.25); color: var(--accent2); }
+  .time-display { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+
+  .decomp-panel { grid-column: 1 / -1; }
+
+  /* ── 3D PHASOR ── */
+  #phasor3DWrap {
+    display: none; position: relative; width: 100%; border-radius: 10px; overflow: hidden;
+    background: #080a10;
+  }
+  #phasor3DWrap.active { display: block; }
+  #phasor2DWrap.hidden { display: none; }
+
+  #threeCanvas { display: block; width: 100% !important; height: 460px !important; }
+
+  .badge-3d {
+    position: absolute; top: 8px; right: 8px; z-index: 10;
+    padding: 3px 10px; border-radius: 20px; font-size: 0.65rem;
+    font-family: var(--mono); letter-spacing: 0.1em;
+    background: rgba(80,227,194,0.15); border: 1px solid rgba(80,227,194,0.3);
+    color: var(--accent3); pointer-events: none;
+  }
+  .drag-hint {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    font-size: 0.62rem; color: rgba(255,255,255,0.25); font-family: var(--mono);
+    pointer-events: none; white-space: nowrap;
+  }
+  .axis-legend-3d {
+    position: absolute; top: 8px; left: 10px; z-index: 10;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .axleg { display: flex; align-items: center; gap: 6px; font-size: 0.62rem; font-family: var(--mono); }
+  .axleg-dot { width: 18px; height: 3px; border-radius: 2px; }
+
+  /* ── 2D / 3D toggle pill ── */
+  .dim-toggle {
+    display: inline-flex; border-radius: 6px; overflow: hidden;
+    border: 1px solid var(--border2); flex-shrink: 0;
+  }
+  .dim-btn {
+    padding: 0.18rem 0.6rem; font-size: 0.6rem; font-weight: 500;
+    letter-spacing: 0.08em; cursor: pointer; border: none;
+    background: transparent; color: var(--muted);
+    font-family: var(--mono); transition: all 0.15s;
+  }
+  .dim-btn:hover { color: var(--text); }
+  .dim-btn.active { background: var(--bg4); color: var(--accent3); }
+  .dim-btn.active-3d { background: var(--bg4); color: var(--accent3); }
+  .phasor-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 0.5rem; gap: 0.5rem;
+  }
+  .phasor-card-header .canvas-title { margin-bottom: 0; flex: 1; }
+</style>
+</head>
+<body>
+
+<div id="info-modal" class="info-modal">
+  <div class="info-content">
+    <div class="info-header">
+      <span id="info-title"></span>
+      <button onclick="closeInfo()">✕</button>
+    </div>
+    <div id="info-body"></div>
+  </div>
+</div>
+
+<header>
+  <div class="logo"><span>Phasor</span> Explorer</div>
+  <nav class="nav-tabs">
+    <button class="nav-tab active" onclick="switchPage('explorer')">Interactive Explorer</button>
+    <button class="nav-tab" onclick="switchPage('concept')">Concept Guide</button>
+    <button class="nav-tab" onclick="switchPage('quiz')">Knowledge Check</button>
+  </nav>
+  <div style="font-size:0.7rem;color:var(--muted);">Fourier · Dot Product · Audio DSP</div>
+</header>
+
+<main>
+
+<!-- ═══════════════ PAGE 1: EXPLORER ═══════════════ -->
+<div class="page active" id="page-explorer">
+
+  <div class="intro-banner">
+    <div class="intro-icon">∿</div>
+    <div class="intro-text">
+      <strong>How does dot product of an audio signal and a quadrature pair (sin/cos) at a specific frequency extract its shift and magnitude?</strong>
+    </div>
+  </div>
+
+  <div class="intro-banner">
+    <div class="intro-icon">⟳</div>
+    <div class="intro-text">
+      <strong>The Phasor Spiral:</strong> Represents an audio signal wrapped around a circle, where time is mapped to angle, and amplitude to radius.
+      The <strong style="color:var(--accent)">target signal</strong> is your audio. The <strong style="color:var(--accent2)">probe frequency</strong> is one sine wave from the Fourier basis.
+      Their <strong>dot product</strong> reveals how much of that frequency exists in the signal. When they match, the phasor's centre-of-mass shifts far from the origin — that's your magnitude and phase.
+    </div>
+  </div>
+
+  <div class="explorer-grid">
+
+    <!-- LEFT: Controls -->
+    <div class="controls-panel">
+      <div class="card">
+        <div class="section-title">
+          Target Signal <button class="info-btn" onclick="openInfo('target')">?</button>
+        </div>
+        <div class="control-group">
+          <div class="control-label">Frequency <strong id="sig-freq-val">3 Hz</strong></div>
+          <input type="range" id="sigFreq" min="1" max="10" step="0.5" value="3">
+        </div>
+        <div class="control-group">
+          <div class="control-label">Amplitude <strong id="sig-amp-val">1.0</strong></div>
+          <input type="range" id="sigAmp" min="0.1" max="2" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+          <div class="control-label">Phase offset <strong id="sig-phase-val">0°</strong></div>
+          <input type="range" class="phase" id="sigPhase" min="0" max="360" step="5" value="0">
+        </div>
+        <div class="control-group">
+          <div class="control-label" style="margin-bottom:0.4rem;">Waveform type</div>
+          <div class="chip-group">
+            <button class="chip active" onclick="setWave('sine')">Sine</button>
+            <button class="chip" onclick="setWave('square')">Square</button>
+            <button class="chip" onclick="setWave('sawtooth')">Sawtooth</button>
+            <button class="chip" onclick="setWave('triangle')">Triangle</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          Probe Frequency
+          <button class="info-btn" onclick="openInfo('probe')">?</button>
+        </div>
+        <div class="control-group">
+          <div class="control-label">Frequency <strong id="probe-freq-val" style="color:var(--accent2)">3 Hz</strong></div>
+          <input type="range" class="probe" id="probeFreq" min="1" max="10" step="0.5" value="3">
+        </div>
+        <div class="control-group">
+          <div class="control-label">Quadrature component</div>
+          <div class="chip-group">
+            <button class="chip probe-chip active" onclick="setQuad('cos')">cos (Real)</button>
+            <button class="chip probe-chip" onclick="setQuad('sin')">sin (Imaginary)</button>
+            <button class="chip probe-chip" onclick="setQuad('both')">Complex</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-sm">
+        <div class="section-title">
+          Results — Dot Product
+          <button class="info-btn" onclick="openInfo('results')">?</button>
+        </div>
+        <div class="metrics-row">
+          <div class="metric">
+            <div class="metric-label">Magnitude</div>
+            <div class="metric-value mag" id="met-mag">1.00</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Phase Shift</div>
+            <div class="metric-value phase" id="met-phase">0°</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Dot Product</div>
+            <div class="metric-value dot" id="met-dot">0.50</div>
+          </div>
+        </div>
+        <div style="margin-top:0.75rem;">
+          <div style="font-size:0.68rem;color:var(--muted);margin-bottom:4px;">Match strength</div>
+          <div style="height:5px;background:var(--bg4);border-radius:3px;overflow:hidden;">
+            <div id="match-bar" style="height:100%;width:50%;background:var(--accent);border-radius:3px;transition:width 0.25s;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="explainer">
+        <strong>How to read this:</strong> Wind the target signal around the origin at the probe's frequency.
+        <div class="eq">X[k] = Σ x[n] · e<sup>−j2πkn/N</sup></div>
+        When probe ≈ signal frequency, the wound-up spiral is <strong>lopsided</strong> — its centre of mass strays from the origin.
+        That displacement is the complex Fourier coefficient: its magnitude tells you <strong>how much</strong> of that frequency exists, its angle tells you the <strong>phase shift</strong>.
+      </div>
+    </div>
+
+    <!-- CENTRE: Phasor canvas -->
+    <div style="display:flex;flex-direction:column;gap:1.25rem;">
+      <div class="card" style="flex:1;">
+        <div class="phasor-card-header">
+          <div class="canvas-title" id="phasor-title">
+            Phasor spiral — signal wound around origin at probe frequency
+            <button class="info-btn" onclick="openInfo('phasor')">?</button>
+          </div>
+          <div class="dim-toggle" id="dim-toggle">
+            <button class="dim-btn active" id="btn-2d" onclick="setDimMode('2d')">2D</button>
+            <button class="dim-btn" id="btn-3d" onclick="setDimMode('3d')">3D</button>
+          </div>
+        </div>
+        <div class="signal-legend"  id="phasor-legend">
+          <div class="leg"><div class="leg-dot" style="background:var(--accent)"></div>Target signal</div>
+          <div class="leg"><div class="leg-dot" style="background:var(--accent2)"></div>Probe</div>
+          <div class="leg"><div class="leg-dot" style="background:var(--accent4)"></div>Centre of mass</div>
+        </div>
+        <!-- 2D canvas -->
+        <div id="phasor2DWrap">
+          <canvas id="phasorCanvas" width="480" height="460"></canvas>
+        </div>
+
+        <!-- 3D canvas (Three.js) — shown only when quadType === 'both' -->
+        <div id="phasor3DWrap">
+          <div class="axis-legend-3d">
+            <div class="axleg"><div class="axleg-dot" style="background:#5b8fff"></div><span style="color:#5b8fff">Target signal</span></div>
+            <div class="axleg"><div class="axleg-dot" style="background:#ff6b6b"></div><span style="color:#ff6b6b">Probe</span></div>
+            <div class="axleg"><div class="axleg-dot" style="background:#50e3c2"></div><span style="color:#50e3c2">Time</span></div>
+            <div class="axleg"><div class="axleg-dot" style="background:#f5a623"></div><span style="color:#f5a623">Centre of mass</span></div>
+          </div>
+          <div class="badge-3d">3D · Complex</div>
+          <canvas id="threeCanvas"></canvas>
+          <div class="drag-hint">drag to orbit · scroll to zoom</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="canvas-title">Frequency spectrum — dot product across all probe frequencies</div>
+        <canvas id="spectrumCanvas" width="480" height="160"></canvas>
+      </div>
+    </div>
+
+    <!-- RIGHT: Waveform + product -->
+    <div class="waveform-stack">
+      <div class="card">
+        <div class="canvas-title">
+          Time domain
+          <button class="info-btn" onclick="openInfo('time')">?</button>
+        </div>
+        <canvas id="waveCanvas" width="260" height="110"></canvas>
+        <div style="margin-top:0.5rem;">
+          <div class="playback-row">
+            <button class="btn-play" id="playBtn" onclick="togglePlay()">▶ Animate</button>
+            <span class="time-display" id="timeDisp">t = 0.00s</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="canvas-title">
+          Product signal — x[n] · probe[n]
+          <button class="info-btn" onclick="openInfo('product')">?</button>
+        </div>
+        <canvas id="productCanvas" width="260" height="110"></canvas>
+      </div>
+      <div class="card">
+        <div class="canvas-title">
+          Accumulated dot product over time
+          <button class="info-btn" onclick="openInfo('accumulated')">?</button>
+        </div>
+        <canvas id="accCanvas" width="260" height="110"></canvas>
+      </div>
+      <div class="card card-sm" id="insight-card">
+        <div class="section-title">Insight</div>
+        <div id="insight-text" style="font-size:0.78rem;line-height:1.7;color:var(--muted);">
+          Adjust the probe to match the signal frequency to see the dot product peak.
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE 2: CONCEPT ═══════════════ -->
+<div class="page" id="page-concept">
+  <div class="concept-grid">
+
+    <div class="concept-card blue concept-full">
+      <div class="concept-number">01</div>
+      <h3 style="color:var(--accent)">The core idea: probing with a sinusoid</h3>
+      <p>The Fourier Transform answers a deceptively simple question: <strong>"How much of frequency k is present in signal x?"</strong> It does this by taking a <em>dot product</em> — multiplying the signal by a complex sinusoid (a "probe") at that frequency, then summing the result.</p>
+      <div class="concept-eq">X[k] = &lt; x, e<sup>j2πk</sup> &gt; = Σ x[n] · e<sup>−j2πkn/N</sup></div>
+      <p>This is exactly the same as asking: <strong>how similar is x[n] to a pure tone at frequency k?</strong> The inner product is a measure of similarity between two vectors — or in this case, two signals.</p>
+    </div>
+
+    <div class="concept-card red concept-full">
+      <div class="concept-number">02</div>
+      <h3 style="color:var(--accent2)">What "winding" means</h3>
+      <p>Imagine taking a time-domain waveform and wrapping it around a circle. The <strong>probe frequency</strong> determines how fast you wind — at 3 Hz probe, every second maps to 3 full rotations.</p>
+      <p style="margin-top:0.5rem;">The signal's amplitude at each moment becomes the <strong>distance from the origin</strong>. At each point on this circle, you're sampling x[n] · e<sup>−j2πkn/N</sup> — a complex number.</p>
+      <ul class="step-list">
+        <li><div class="step-num">1</div>Sample the signal at time t</li>
+        <li><div class="step-num">2</div>Place that sample at angle 2πkt on the unit circle</li>
+        <li><div class="step-num">3</div>Repeat for all t — you get a spiral</li>
+        <li><div class="step-num">4</div>Average all points → centre of mass</li>
+      </ul>
+    </div>
+
+    <div class="concept-card teal concept-full">
+      <div class="concept-number">03</div>
+      <h3 style="color:var(--accent3)">The quadrature pair</h3>
+      <p>The complex exponential e<sup>−j2πk</sup> has two components — <strong>cosine (real)</strong> and <strong>sine (imaginary)</strong>. Together they form the <em>quadrature pair</em>:</p>
+      <div class="concept-eq">e<sup>−jθ</sup> = cos(θ) − j·sin(θ)</div>
+      <p>Taking the dot product with cosine gives the <strong>real part</strong> of X[k] — how much of the "in-phase" component exists. The sine probe gives the <strong>imaginary part</strong> — the 90°-shifted component. Together they encode both <strong>magnitude</strong> and <strong>phase</strong>.</p>
+    </div>
+
+    <div class="concept-card amber concept-full">
+      <div class="concept-number">04</div>
+      <h3 style="color:var(--accent4)">Why the centre of mass matters</h3>
+      <p>When the probe frequency <strong>matches</strong> a frequency in the signal, all the wound-up samples cluster on one side of the circle — the spiral is lopsided. The centre of mass moves away from the origin.</p>
+      <p style="margin-top:0.5rem;">When there's <strong>no match</strong>, the samples distribute evenly around the circle — the spiral is symmetric — and the centre of mass stays near the origin. This is why non-matching frequencies produce near-zero Fourier coefficients.</p>
+      <div class="concept-eq">|X[k]| = distance of centre-of-mass from origin<br>∠X[k] = angle of centre-of-mass</div>
+    </div>
+
+    <div class="concept-card blue concept-full">
+      <div class="concept-number">05</div>
+      <h3 style="color:var(--accent)">From phasors to audio features</h3>
+      <p>In audio data engineering, the STFT (Short-Time Fourier Transform) applies this dot product across overlapping windows of time. Each window produces a column of the <strong>spectrogram</strong> — one complex number per frequency bin.</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-top:1rem;">
+        <div style="background:var(--bg3);border-radius:8px;padding:0.75rem;font-size:0.78rem;">
+          <div style="color:var(--accent);font-weight:500;margin-bottom:4px;">Magnitude |X[k]|</div>
+          <div style="color:var(--muted);line-height:1.6;">Represents energy at frequency k. Used for timbre, pitch detection, onset detection.</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:8px;padding:0.75rem;font-size:0.78rem;">
+          <div style="color:var(--accent3);font-weight:500;margin-bottom:4px;">Phase ∠X[k]</div>
+          <div style="color:var(--muted);line-height:1.6;">Encodes timing relationships between frequency components. Critical for phase vocoder and time-stretching.</div>
+        </div>
+        <div style="background:var(--bg3);border-radius:8px;padding:0.75rem;font-size:0.78rem;">
+          <div style="color:var(--accent4);font-weight:500;margin-bottom:4px;">Real & Imaginary</div>
+          <div style="color:var(--muted);line-height:1.6;">The quadrature pair output. Real = cosine correlation, Imaginary = sine correlation at that frequency bin.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE 3: QUIZ ═══════════════ -->
+<div class="page" id="page-quiz">
+  <div class="quiz-container">
+    <div style="margin-bottom:1.5rem;">
+      <div style="font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:0.35rem;">Knowledge Check</div>
+      <div style="font-size:0.85rem;color:var(--muted);">Test your understanding of the dot product and Fourier concepts.</div>
+    </div>
+    <div class="quiz-progress" id="quiz-progress"></div>
+    <div id="quiz-area"></div>
+    <div class="score-card" id="score-card">
+      <div style="font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:1rem;">Your Score</div>
+      <div class="score-big" id="score-big">-</div>
+      <div class="score-label" id="score-label">-</div>
+      <button class="btn-restart" onclick="restartQuiz()">Try again</button>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let sigFreq = 3, sigAmp = 1.0, sigPhase = 0;
+let probeFreq = 3;
+let waveType = 'sine';
+let quadType = 'cos';
+let animating = false;
+let animT = 0;
+let animId = null;
+
+// ── Signal generators
+function genSignal(t) {
+  const ph = sigPhase * Math.PI / 180;
+  const x = sigFreq * 2 * Math.PI * t + ph;
+  if (waveType === 'sine') return sigAmp * Math.sin(x);
+  if (waveType === 'square') return sigAmp * Math.sign(Math.sin(x));
+  if (waveType === 'sawtooth') return sigAmp * (2 * ((sigFreq*t + sigPhase/360) % 1) - 1);
+  if (waveType === 'triangle') return sigAmp * (2 * Math.abs(2 * ((sigFreq*t + sigPhase/360) % 1) - 1) - 1);
+  return 0;
+}
+
+function genProbe(t, component) {
+  const th = probeFreq * 2 * Math.PI * t;
+  if (component === 'cos') return Math.cos(th);
+  if (component === 'sin') return Math.sin(th);
+  return 0;
+}
+
+// ── Controls
+function initControls() {
+  const sf = document.getElementById('sigFreq');
+  const sa = document.getElementById('sigAmp');
+  const sp = document.getElementById('sigPhase');
+  const pf = document.getElementById('probeFreq');
+
+  sf.addEventListener('input', () => { sigFreq = +sf.value; document.getElementById('sig-freq-val').textContent = sigFreq + ' Hz'; redraw(); });
+  sa.addEventListener('input', () => { sigAmp = +sa.value; document.getElementById('sig-amp-val').textContent = sigAmp.toFixed(1); redraw(); });
+  sp.addEventListener('input', () => { sigPhase = +sp.value; document.getElementById('sig-phase-val').textContent = sigPhase + '°'; redraw(); });
+  pf.addEventListener('input', () => { probeFreq = +pf.value; document.getElementById('probe-freq-val').textContent = probeFreq + ' Hz'; redraw(); });
+}
+
+function setWave(type) {
+  waveType = type;
+  document.querySelectorAll('.chip:not(.probe-chip)').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+
+  redraw();
+}
+
+function setQuad(type) {
+  quadType = type;
+  document.querySelectorAll('.chip.probe-chip').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+  redraw();
+}
+
+// ── Animation
+function togglePlay() {
+  animating = !animating;
+  const btn = document.getElementById('playBtn');
+  btn.textContent = animating ? '■ Stop' : '▶ Animate';
+  btn.classList.toggle('running', animating);
+  if (animating) { animT = 0; animate(); }
+  else { cancelAnimationFrame(animId); redraw(); }
+}
+
+function animate() {
+  animT += 0.005;
+  if (animT > 1) animT = 0;
+  document.getElementById('timeDisp').textContent = 't = ' + animT.toFixed(2) + 's';
+  redrawAll(animT);
+  if (animating) animId = requestAnimationFrame(animate);
+}
+
+// ═══════════════════════════════════════════
+//  DRAWING
+// ═══════════════════════════════════════════
+const N = 512; // samples
+
+function computeDotProduct() {
+  const dt = 1 / N;
+  let real = 0, imag = 0;
+  for (let i = 0; i < N; i++) {
+    const t = i * dt;
+    const sig = genSignal(t);
+    real += sig * Math.cos(2 * Math.PI * probeFreq * t);
+    imag -= sig * Math.sin(2 * Math.PI * probeFreq * t);
+  }
+  real /= N; imag /= N;
+  const mag = Math.sqrt(real * real + imag * imag);
+  const phase = Math.atan2(imag, real) * 180 / Math.PI;
+  return { real, imag, mag, phase };
+}
+
+function drawPhasor(highlight_t) {
+  const canvas = document.getElementById('phasorCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2;
+  const R = Math.min(W,H)/2 - 40;
+
+  ctx.clearRect(0,0,W,H);
+
+  // Background grid circles
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  [0.25, 0.5, 0.75, 1.0].forEach(f => {
+    ctx.beginPath(); ctx.arc(cx,cy,R*f,0,Math.PI*2); ctx.stroke();
+  });
+  // Axes
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.beginPath(); ctx.moveTo(cx-R-10,cy); ctx.lineTo(cx+R+10,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,cy-R-10); ctx.lineTo(cx,cy+R+10); ctx.stroke();
+  // Axis labels
+  ctx.fillStyle = 'rgba(120,130,160,0.6)';
+  ctx.font = '10px DM Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText('Re', cx+R+18, cy+4);
+  ctx.textAlign = 'left';
+  ctx.fillText('Im', cx+4, cy-R-12);
+
+  const dt = 1 / N;
+  let comX = 0, comY = 0;
+  const pts = [];
+
+  for (let i = 0; i < N; i++) {
+    const t = i * dt;
+    const sig = genSignal(t);
+    const angle = -2 * Math.PI * probeFreq * t;
+    const rx = sig * Math.cos(angle);
+    const ry = sig * Math.sin(angle);
+    pts.push({ x: cx + rx * R / (sigAmp + 0.1), y: cy + ry * R / (sigAmp + 0.1) });
+    comX += rx; comY += ry;
+  }
+  comX /= N; comY /= N;
+
+  // Draw spiral
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < N; i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.strokeStyle = 'rgba(91,143,255,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Dots (sparse)
+  ctx.fillStyle = 'rgba(91,143,255,0.55)';
+  for (let i = 0; i < N; i += 16) {
+    ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 1.5, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Probe trace
+  const probePts = [];
+  for (let i = 0; i < N; i++) {
+    const t = i * dt;
+    const angle = -2 * Math.PI * probeFreq * t;
+    const probeVal = (quadType === 'sin') ? Math.sin(-angle) : Math.cos(-angle);
+    const px = probeVal * Math.cos(angle);
+    const py = probeVal * Math.sin(angle);
+    probePts.push({ x: cx + px * R * 0.9, y: cy + py * R * 0.9 });
+  }
+  ctx.beginPath();
+  ctx.moveTo(probePts[0].x, probePts[0].y);
+  for (let i = 1; i < N; i++) ctx.lineTo(probePts[i].x, probePts[i].y);
+  ctx.strokeStyle = 'rgba(255,107,107,0.25)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Centre of mass
+  const comPx = cx + comX * R / (sigAmp + 0.1);
+  const comPy = cy + comY * R / (sigAmp + 0.1);
+
+  // Vector to CoM
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(comPx, comPy);
+  ctx.strokeStyle = 'rgba(245,166,35,0.8)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([4,3]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // CoM dot
+  ctx.beginPath(); ctx.arc(comPx, comPy, 6, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(245,166,35,0.9)'; ctx.fill();
+  ctx.strokeStyle = '#0d0f14'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // Origin
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fill();
+
+  // Animated sample highlight
+  if (highlight_t !== undefined) {
+    const idx = Math.floor(highlight_t * N) % N;
+    const hp = pts[idx];
+    ctx.beginPath(); ctx.arc(hp.x, hp.y, 5, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(80,227,194,0.9)'; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(hp.x,hp.y);
+    ctx.strokeStyle = 'rgba(80,227,194,0.4)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  // Labels
+  const mag = Math.sqrt(comX*comX + comY*comY);
+  const normMag = mag / (sigAmp + 0.1);
+  ctx.fillStyle = 'rgba(245,166,35,0.8)';
+  ctx.font = '10px DM Mono';
+  ctx.textAlign = 'left';
+  const lx = comPx + 8, ly = comPy - 8;
+  ctx.fillText('|X[k]| = ' + (mag * 2).toFixed(3), lx, ly);
+
+  return { mag, comX, comY };
+}
+
+function drawWaveform(ht) {
+  const canvas = document.getElementById('waveCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const cy = H/2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke();
+
+  // Signal
+  ctx.beginPath();
+  for (let i = 0; i < W; i++) {
+    const t = i / W;
+    const y = cy - genSignal(t) * (H/2 - 10) / (sigAmp + 0.1);
+    i === 0 ? ctx.moveTo(i,y) : ctx.lineTo(i,y);
+  }
+  ctx.strokeStyle = 'rgba(91,143,255,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // Probe
+  ctx.beginPath();
+  for (let i = 0; i < W; i++) {
+    const t = i / W;
+    const qv = quadType === 'sin' ? Math.sin(2*Math.PI*probeFreq*t) : Math.cos(2*Math.PI*probeFreq*t);
+    const y = cy - qv * (H/2 - 10) * 0.7;
+    i === 0 ? ctx.moveTo(i,y) : ctx.lineTo(i,y);
+  }
+  ctx.strokeStyle = 'rgba(255,107,107,0.55)'; ctx.lineWidth = 1; ctx.setLineDash([3,3]); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Playhead
+  if (ht !== undefined) {
+    const px = ht * W;
+    ctx.strokeStyle = 'rgba(80,227,194,0.7)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(px,0); ctx.lineTo(px,H); ctx.stroke();
+  }
+}
+
+function drawProduct() {
+  const canvas = document.getElementById('productCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const cy = H/2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke();
+
+  let pts = [];
+  for (let i = 0; i < W; i++) {
+    const t = i / W;
+    const sig = genSignal(t);
+    const probe = quadType === 'sin' ? Math.sin(2*Math.PI*probeFreq*t) : Math.cos(2*Math.PI*probeFreq*t);
+    pts.push(sig * probe);
+  }
+  const maxV = Math.max(...pts.map(Math.abs), 0.01);
+
+  ctx.beginPath();
+  for (let i = 0; i < W; i++) {
+    const y = cy - pts[i] * (H/2 - 10) / maxV;
+    i===0 ? ctx.moveTo(i,y) : ctx.lineTo(i,y);
+  }
+  // Fill
+  ctx.lineTo(W,cy); ctx.lineTo(0,cy); ctx.closePath();
+  ctx.fillStyle = 'rgba(80,227,194,0.07)'; ctx.fill();
+  ctx.beginPath();
+  for (let i = 0; i < W; i++) {
+    const y = cy - pts[i] * (H/2 - 10) / maxV;
+    i===0 ? ctx.moveTo(i,y) : ctx.lineTo(i,y);
+  }
+  ctx.strokeStyle = 'rgba(80,227,194,0.8)'; ctx.lineWidth = 1.5; ctx.stroke();
+}
+
+function drawAccumulated() {
+  const canvas = document.getElementById('accCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  let acc = 0;
+  const pts = [];
+  for (let i = 0; i < W; i++) {
+    const t = i / W;
+    const sig = genSignal(t);
+    const probe = quadType === 'sin' ? Math.sin(2*Math.PI*probeFreq*t) : Math.cos(2*Math.PI*probeFreq*t);
+    acc += sig * probe / W;
+    pts.push(acc);
+  }
+  const finalVal = pts[pts.length-1];
+  const maxV = Math.max(Math.abs(finalVal) * 1.3, 0.05);
+  const cy = H / 2;
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke();
+
+  ctx.beginPath();
+  for (let i = 0; i < W; i++) {
+    const y = cy - pts[i] * (H/2-10) / maxV;
+    i===0 ? ctx.moveTo(i,y) : ctx.lineTo(i,y);
+  }
+  ctx.strokeStyle = 'rgba(245,166,35,0.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // Final value label
+  ctx.fillStyle = 'rgba(245,166,35,0.7)';
+  ctx.font = '9px DM Mono';
+  ctx.textAlign = 'right';
+  ctx.fillText('∑ = ' + finalVal.toFixed(4), W-6, finalVal >= 0 ? cy - 6 : cy + 14);
+}
+
+function drawSpectrum() {
+  const canvas = document.getElementById('spectrumCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const freqs = [];
+  for (let f = 1; f <= 10; f += 0.5) freqs.push(f);
+  const mags = freqs.map(f => {
+    let real=0, imag=0;
+    for (let i=0; i<256; i++) {
+      const t = i/256;
+      const sig = genSignal(t);
+      real += sig * Math.cos(2*Math.PI*f*t);
+      imag -= sig * Math.sin(2*Math.PI*f*t);
+    }
+    return Math.sqrt(real*real + imag*imag) / 256;
+  });
+  const maxM = Math.max(...mags, 0.01);
+
+  const bw = W / freqs.length;
+  freqs.forEach((f, i) => {
+    const mag = mags[i];
+    const barH = (mag / maxM) * (H - 30);
+    const x = i * bw;
+    const isProbe = Math.abs(f - probeFreq) < 0.3;
+    const isSig = Math.abs(f - sigFreq) < 0.3;
+
+    // bar
+    ctx.fillStyle = isProbe ? 'rgba(255,107,107,0.7)' : isSig ? 'rgba(91,143,255,0.7)' : 'rgba(91,143,255,0.25)';
+    ctx.fillRect(x+2, H-30-barH, bw-4, barH);
+
+    // label
+    ctx.fillStyle = 'rgba(120,130,160,0.7)';
+    ctx.font = '9px DM Mono';
+    ctx.textAlign = 'center';
+    ctx.fillText(f % 1 === 0 ? f : '', x+bw/2, H-14);
+  });
+
+  // Axis label
+  ctx.fillStyle = 'rgba(120,130,160,0.5)';
+  ctx.font = '9px DM Mono';
+  ctx.textAlign = 'left';
+  ctx.fillText('Frequency (Hz)', 4, H-2);
+}
+
+function updateMetrics() {
+  const dp = computeDotProduct();
+  document.getElementById('met-mag').textContent = (dp.mag * 2).toFixed(3);
+  document.getElementById('met-phase').textContent = dp.phase.toFixed(1) + '°';
+  document.getElementById('met-dot').textContent = dp.real.toFixed(4);
+
+  const matchPct = Math.min(dp.mag * 2 / sigAmp, 1);
+  document.getElementById('match-bar').style.width = (matchPct * 100).toFixed(1) + '%';
+
+  // Insight text
+  const diff = Math.abs(probeFreq - sigFreq);
+  let insight = '';
+  if (diff < 0.3) {
+    insight = '<strong style="color:var(--accent3)">Frequency match detected.</strong> The dot product is near its maximum. The phasor spiral is heavily lopsided — the centre of mass is far from the origin. This is exactly how the Fourier Transform "detects" a frequency.';
+  } else if (diff < 1.5) {
+    insight = '<strong style="color:var(--accent4)">Near miss.</strong> The probe and signal frequencies are close but not equal. Some overlap exists — the spiral leans slightly. The dot product is nonzero but less than its peak. This produces spectral leakage in real DFT analysis.';
+  } else {
+    insight = '<strong style="color:var(--muted)">Frequencies differ.</strong> The wound-up signal distributes nearly evenly around the origin. The dot product averages close to zero — the probe "doesn\'t see" this frequency component. Move the probe to match the signal frequency.';
+  }
+  document.getElementById('insight-text').innerHTML = insight;
+}
+
+function redrawAll(ht) {
+  drawPhasor(ht);
+  drawWaveform(ht);
+  drawProduct();
+  drawAccumulated();
+  drawSpectrum();
+  updateMetrics();
+  if (three) three.rebuild();
+}
+
+function redraw() { redrawAll(undefined); }
+
+// ═══════════════════════════════════════════
+//  INFO
+// ═══════════════════════════════════════════
+const INFO_CONTENT = {
+  target: {
+    title: "Target Signal",
+    body: `
+      This is the signal you're analyzing.
+      <br><br>
+      • Frequency → how fast it oscillates  
+      • Amplitude → how strong it is  
+      • Phase → where it starts  
+      <br><br>
+      Think of it as the "audio" you're trying to break into frequencies.
+    `
+  },
+
+  probe: {
+    title: "Probe Frequency",
+    body: `
+      This is the sine/cosine wave used to test the signal.
+      <br><br>
+      The Fourier Transform works by asking:
+      <br>
+      <strong>"How similar is the signal to this frequency?"</strong>
+    `
+  },
+
+  results: {
+    title: "Dot Product Results",
+    body: `
+      The result of comparing the signal with the probe.
+      <br><br>
+      • Magnitude → how much of that frequency exists  
+      • Phase → timing offset  
+      • Dot product → raw similarity score
+    `
+  },
+
+  time: {
+    title: "Time Domain",
+    body: `
+      This shows the original signal over time.
+      <br><br>
+      You're seeing:
+      <br>
+      • Target signal (blue)  
+      • Probe wave (red)
+    `
+  },
+
+  product: {
+    title: "Product Signal",
+    body: `
+      This is point-by-point multiplication:
+      <br><br>
+      x[n] × probe[n]
+      <br><br>
+      Positive areas reinforce, negative areas cancel.
+    `
+  },
+
+  accumulated: {
+    title: "Accumulated Dot Product",
+    body: `
+      This shows the running sum of the product signal.
+      <br><br>
+      If the probe matches the signal:
+      → values add up consistently  
+      <br>
+      If not:
+      → values cancel out
+    `
+  },
+
+  phasor: {
+    title: "Phasor Spiral",
+    body: `
+      The signal is wrapped around a circle at the probe frequency.
+      <br><br>
+      • Each point = a sample  
+      • Shape = spiral  
+      • Centre of mass = Fourier result  
+      <br><br>
+      A lopsided spiral = strong frequency match.
+    `
+  }
+};
+
+// ═══════════════════════════════════════════
+//  QUIZ
+// ═══════════════════════════════════════════
+const QUESTIONS = [
+  {
+    q: "When you wind an audio signal around the complex plane at the probe frequency, what does the centre of mass of the resulting spiral represent?",
+    opts: [
+      "The time-domain average of the signal",
+      "The complex Fourier coefficient at that frequency",
+      "The probe frequency squared",
+      "The sampling rate of the signal"
+    ],
+    correct: 1,
+    explain: "The centre of mass encodes both the magnitude (distance from origin) and phase (angle) of the frequency component — exactly the complex Fourier coefficient X[k]."
+  },
+  {
+    q: "The quadrature pair in the Fourier Transform consists of which two components?",
+    opts: [
+      "Sine and cosine at the same frequency",
+      "Two sinusoids at different frequencies",
+      "Amplitude and frequency",
+      "Time and phase"
+    ],
+    correct: 0,
+    explain: "The complex exponential e^{−j2πk} = cos(2πk) − j·sin(2πk) has cosine as the real part and sine as the imaginary part — together forming the quadrature pair."
+  },
+  {
+    q: "When the probe frequency does NOT match any frequency in the signal, what happens to the wound-up spiral?",
+    opts: [
+      "It collapses to a single point at the origin",
+      "It forms a perfect circle with centre of mass at the origin",
+      "It spirals outward to infinity",
+      "It becomes a straight line"
+    ],
+    correct: 1,
+    explain: "When there's no frequency match, the wound-up samples distribute symmetrically around the circle, so the centre of mass sits near the origin — producing a near-zero Fourier coefficient."
+  },
+  {
+    q: "In the Fourier Transform formula X[k] = Σ x[n] · e^{−j2πkn/N}, what is the operation 'Σ x[n] · e^{−j2πkn/N}' equivalent to?",
+    opts: [
+      "Convolution of x with a Gaussian",
+      "The dot product (inner product) of x with the basis sinusoid",
+      "The cross-correlation of x with itself",
+      "The derivative of x at frequency k"
+    ],
+    correct: 1,
+    explain: "This is an inner product — the projection of the signal x[n] onto the complex basis sinusoid at frequency k. This is exactly what the dot product computes: how much of one vector points in the direction of another."
+  },
+  {
+    q: "In audio data engineering, what does the magnitude |X[k]| of the Fourier coefficient tell you?",
+    opts: [
+      "The exact time at which frequency k occurs",
+      "The energy or presence of frequency k in the signal window",
+      "The phase offset of the entire signal",
+      "The sampling rate used for frequency k"
+    ],
+    correct: 1,
+    explain: "|X[k]| is the distance of the centre of mass from the origin — a measure of how strongly frequency k is present in the signal. It's used for pitch detection, timbre analysis, and onset detection."
+  },
+  {
+    q: "Why does the imaginary (sine) component of the probe give different information than the real (cosine) component?",
+    opts: [
+      "They operate on different frequency bins",
+      "They are 90° out of phase — together they encode the phase angle of the signal component",
+      "The sine component measures amplitude and the cosine measures frequency",
+      "They do not give different information; they always produce identical outputs"
+    ],
+    correct: 1,
+    explain: "The cosine and sine probes are 90° (π/2 radians) apart. Taking the dot product with both gives the real and imaginary parts of X[k], from which you can compute the phase angle via arctan(imag/real)."
+  }
+];
+
+function openInfo(key) {
+  const modal = document.getElementById('info-modal');
+  document.getElementById('info-title').innerHTML = INFO_CONTENT[key].title;
+  document.getElementById('info-body').innerHTML = INFO_CONTENT[key].body;
+  modal.classList.add('show');
+}
+
+function closeInfo() {
+  document.getElementById('info-modal').classList.remove('show');
+}
+
+// optional: click outside to close
+document.getElementById('info-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'info-modal') closeInfo();
+});
+
+//--------------------------------------
+
+let qIdx = 0, qScore = 0, qAnswered = false;
+
+function renderQuiz() {
+  const area = document.getElementById('quiz-area');
+  const prog = document.getElementById('quiz-progress');
+  const scoreCard = document.getElementById('score-card');
+  scoreCard.classList.remove('show');
+
+  if (qIdx >= QUESTIONS.length) {
+    area.innerHTML = '';
+    prog.innerHTML = '';
+    document.getElementById('score-big').textContent = qScore + '/' + QUESTIONS.length;
+    const pct = Math.round(qScore / QUESTIONS.length * 100);
+    document.getElementById('score-label').textContent =
+      pct === 100 ? 'Perfect — excellent understanding!' :
+      pct >= 70 ? 'Strong grasp of the fundamentals.' :
+      'Keep exploring — revisit the Concept Guide.';
+    scoreCard.classList.add('show');
+    return;
+  }
+
+  prog.innerHTML = '';
+  for (let i = 0; i < QUESTIONS.length; i++) {
+    const d = document.createElement('div');
+    d.className = 'qp-dot' + (i < qIdx ? ' done' : i === qIdx ? ' active' : '');
+    prog.appendChild(d);
+  }
+
+  const q = QUESTIONS[qIdx];
+  qAnswered = false;
+
+  area.innerHTML = `
+    <div class="quiz-card">
+      <div class="quiz-q">${q.q}</div>
+      <div class="quiz-options">
+        ${q.opts.map((o,i) => `<button class="quiz-opt" onclick="answerQ(${i})">${o}</button>`).join('')}
+      </div>
+      <div class="quiz-feedback" id="qfb"></div>
+      <button class="btn-next" id="qnext" onclick="nextQ()">Next question →</button>
+    </div>`;
+}
+
+function answerQ(idx) {
+  if (qAnswered) return;
+  qAnswered = true;
+  const q = QUESTIONS[qIdx];
+  const opts = document.querySelectorAll('.quiz-opt');
+  opts.forEach((o,i) => {
+    o.disabled = true;
+    if (i === q.correct) o.classList.add('correct');
+    else if (i === idx && i !== q.correct) o.classList.add('wrong');
+  });
+  const fb = document.getElementById('qfb');
+  if (idx === q.correct) {
+    qScore++;
+    fb.className = 'quiz-feedback show correct';
+    fb.textContent = '✓ Correct. ' + q.explain;
+  } else {
+    fb.className = 'quiz-feedback show wrong';
+    fb.textContent = '✗ Not quite. ' + q.explain;
+  }
+  const next = document.getElementById('qnext');
+  next.classList.add('show');
+  next.textContent = qIdx < QUESTIONS.length - 1 ? 'Next question →' : 'See results';
+}
+
+function nextQ() {
+  qIdx++;
+  renderQuiz();
+}
+
+function restartQuiz() {
+  qIdx = 0; qScore = 0;
+  document.getElementById('score-card').classList.remove('show');
+  renderQuiz();
+}
+
+// ═══════════════════════════════════════════
+//  3D PHASOR (Three.js)
+// ═══════════════════════════════════════════
+let three = null;
+
+function init3D() {
+  if (three) return;
+  const wrap = document.getElementById('phasor3DWrap');
+  const canvas = document.getElementById('threeCanvas');
+  const W = wrap.clientWidth || 480, H = 460;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setClearColor(0x080a10, 1);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, W / H, 0.01, 100);
+  camera.position.set(2.2, 1.6, 2.8);
+  camera.lookAt(0, 0, 0);
+
+  // Orbit controls (manual lightweight implementation)
+  let isDragging = false, prevMouse = { x: 0, y: 0 };
+  let spherical = { theta: 0.8, phi: 1.1, radius: 4.2 };
+
+  function updateCamera() {
+    camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+    camera.position.y = spherical.radius * Math.cos(spherical.phi);
+    camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+    camera.lookAt(0, 0, 0);
+  }
+  updateCamera();
+
+  canvas.addEventListener('mousedown', e => { isDragging = true; prevMouse = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+  window.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const dx = (e.clientX - prevMouse.x) * 0.008;
+    const dy = (e.clientY - prevMouse.y) * 0.008;
+    spherical.theta -= dx;
+    spherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, spherical.phi + dy));
+    prevMouse = { x: e.clientX, y: e.clientY };
+    updateCamera();
+  });
+  canvas.addEventListener('wheel', e => {
+    spherical.radius = Math.max(1.5, Math.min(10, spherical.radius + e.deltaY * 0.005));
+    updateCamera();
+    e.preventDefault();
+  }, { passive: false });
+
+  // Touch support
+  let lastTouchDist = null;
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches.length === 1) { isDragging = true; prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+    if (e.touches.length === 2) { lastTouchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); }
+  }, { passive: true });
+  canvas.addEventListener('touchend', () => { isDragging = false; lastTouchDist = null; }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (e.touches.length === 1 && isDragging) {
+      const dx = (e.touches[0].clientX - prevMouse.x) * 0.01;
+      const dy = (e.touches[0].clientY - prevMouse.y) * 0.01;
+      spherical.theta -= dx;
+      spherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, spherical.phi + dy));
+      prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      updateCamera();
+    }
+    if (e.touches.length === 2 && lastTouchDist !== null) {
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      spherical.radius = Math.max(1.5, Math.min(10, spherical.radius - (d - lastTouchDist) * 0.01));
+      lastTouchDist = d;
+      updateCamera();
+    }
+  }, { passive: true });
+
+  // Grid / axes
+  function makeAxis(dir, color, len) {
+    const mat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.5 });
+    const pts = [new THREE.Vector3(0,0,0), dir.clone().multiplyScalar(len)];
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat);
+  }
+  // axes: X=Real(cos), Y=Imag(sin), Z=Time
+  scene.add(makeAxis(new THREE.Vector3(1,0,0), 0x5b8fff, 1.4));
+  scene.add(makeAxis(new THREE.Vector3(-1,0,0), 0x5b8fff, 0.3));
+  scene.add(makeAxis(new THREE.Vector3(0,1,0), 0xff6b6b, 1.4));
+  scene.add(makeAxis(new THREE.Vector3(0,-1,0), 0xff6b6b, 0.3));
+  scene.add(makeAxis(new THREE.Vector3(0,0,-1), 0x50e3c2, 1.6)); // time goes backward in Z
+
+  // Axis labels (sprites via canvas texture)
+  function makeLabel(text, color) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 48;
+    const cx2 = c.getContext('2d');
+    cx2.fillStyle = color; cx2.font = 'bold 28px DM Mono, monospace';
+    cx2.textAlign = 'center'; cx2.textBaseline = 'middle';
+    cx2.fillText(text, 64, 24);
+    const tex = new THREE.CanvasTexture(c);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.45, 0.18, 1);
+    return sprite;
+  }
+  const lReal = makeLabel('Re', '#5b8fff'); lReal.position.set(1.55, 0, 0); scene.add(lReal);
+  const lImag = makeLabel('Im', '#ff6b6b'); lImag.position.set(0, 1.55, 0); scene.add(lImag);
+  const lTime = makeLabel('t', '#50e3c2'); lTime.position.set(0, 0, -1.75); scene.add(lTime);
+
+  // Faint grid on XY plane
+  const gridMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.04 });
+  for (let i = -1; i <= 1; i += 0.5) {
+    const g1 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.2,i,0), new THREE.Vector3(1.2,i,0)]);
+    const g2 = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(i,-1.2,0), new THREE.Vector3(i,1.2,0)]);
+    scene.add(new THREE.Line(g1, gridMat));
+    scene.add(new THREE.Line(g2, gridMat));
+  }
+
+  // Unit circle on XY plane at z=0
+  {
+    const pts = [];
+    for (let a = 0; a <= Math.PI*2+0.01; a += 0.05) pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
+    const mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07 });
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat));
+  }
+
+  // ── Dynamic objects (rebuilt on each redraw) ──
+  let spiralLine = null, comMesh = null, comLine = null, projRing = null;
+  let cosWave = null, sinWave = null, signalWave = null;
+
+  function rebuild3D() {
+    [spiralLine, comMesh, comLine, projRing, cosWave, sinWave, signalWave].forEach(o => { if (o) scene.remove(o); });
+
+    const M = 512;
+    const spiralPts = [], cosPts = [], sinPts = [], sigPts = [];
+    let comX = 0, comY = 0;
+    const SCALE = 1.0;
+    const TSCALE = -1.5; // time axis scale (into -Z)
+
+    for (let i = 0; i < M; i++) {
+      const t = i / M;
+      const sig = genSignal(t);
+      const angle = -2 * Math.PI * probeFreq * t;
+      const rx = sig * Math.cos(angle) * SCALE / (sigAmp + 0.1);
+      const ry = sig * Math.sin(angle) * SCALE / (sigAmp + 0.1);
+      const tz = t * TSCALE;
+
+      spiralPts.push(new THREE.Vector3(rx, ry, tz));
+      cosPts.push(new THREE.Vector3(Math.cos(angle) * SCALE, 0, tz));
+      sinPts.push(new THREE.Vector3(0, Math.sin(angle) * SCALE, tz));
+      sigPts.push(new THREE.Vector3(sig * SCALE / (sigAmp + 0.1), 0, tz));
+
+      comX += rx; comY += ry;
+    }
+    comX /= M; comY /= M;
+
+    // Spiral (main helix wound signal)
+    const spiralMat = new THREE.LineBasicMaterial({ color: 0x5b8fff, transparent: true, opacity: 0.75, linewidth: 1 });
+    spiralLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(spiralPts), spiralMat);
+    scene.add(spiralLine);
+
+    // Probe helices — brightness reflects active quadType
+    // cos (Real) probe: bright when cos or both, hidden when sin only
+    const cosActive = (quadType === 'cos' || quadType === 'both');
+    const sinActive = (quadType === 'sin' || quadType === 'both');
+
+    const cosMat = new THREE.LineBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: cosActive ? 0.75 : 0.06, linewidth: 1 });
+    cosWave = new THREE.Line(new THREE.BufferGeometry().setFromPoints(cosPts), cosMat);
+    scene.add(cosWave);
+
+    // sin (Imaginary) probe: bright when sin or both, hidden when cos only
+    const sinMat = new THREE.LineBasicMaterial({ color: 0xff6b6b, transparent: true, opacity: sinActive ? 0.7 : 0.06, linewidth: 1 });
+    sinWave = new THREE.Line(new THREE.BufferGeometry().setFromPoints(sinPts), sinMat);
+    scene.add(sinWave);
+
+    // Projection ring at t=0 (XY plane)
+    const ringPts = [];
+    for (let a = 0; a <= Math.PI*2+0.01; a += 0.04) ringPts.push(new THREE.Vector3(Math.cos(a)*SCALE, Math.sin(a)*SCALE, 0));
+    const ringMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 });
+    projRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), ringMat);
+    scene.add(projRing);
+
+    // Centre of mass sphere
+    const comGeo = new THREE.SphereGeometry(0.045, 16, 16);
+    const comMat2 = new THREE.MeshBasicMaterial({ color: 0xf5a623 });
+    comMesh = new THREE.Mesh(comGeo, comMat2);
+    comMesh.position.set(comX, comY, 0);
+    scene.add(comMesh);
+
+    // Line from origin to CoM
+    const comLinePts = [new THREE.Vector3(0,0,0), new THREE.Vector3(comX, comY, 0)];
+    const comLineMat = new THREE.LineDashedMaterial({ color: 0xf5a623, transparent: true, opacity: 0.7, dashSize: 0.06, gapSize: 0.04 });
+    comLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(comLinePts), comLineMat);
+    comLine.computeLineDistances();
+    scene.add(comLine);
+  }
+
+  function render() {
+    renderer.render(scene, camera);
+  }
+
+  function loop() {
+    render();
+    three._raf = requestAnimationFrame(loop);
+  }
+
+  three = { scene, renderer, camera, rebuild: rebuild3D, loop, _raf: null };
+  rebuild3D();
+  loop();
+}
+
+function destroy3D() {
+  if (!three) return;
+  cancelAnimationFrame(three._raf);
+  three.renderer.dispose();
+  three = null;
+}
+
+function setDimMode(mode) {
+  const btn2d = document.getElementById('btn-2d');
+  const btn3d = document.getElementById('btn-3d');
+  btn2d.classList.toggle('active', mode === '2d');
+  btn3d.classList.toggle('active', mode === '3d');
+  toggle3D(mode === '3d');
+}
+
+function toggle3D(enable) {
+  const wrap2 = document.getElementById('phasor2DWrap');
+  const wrap3 = document.getElementById('phasor3DWrap');
+  const title = document.getElementById('phasor-title');
+  if (enable) {
+    wrap2.classList.add('hidden');
+    wrap3.classList.add('active');
+    title.textContent = '3D phasor helix — Re(cos) · Im(sin) · time axes';
+    init3D();
+  } else {
+    wrap2.classList.remove('hidden');
+    wrap3.classList.remove('active');
+    title.textContent = 'Phasor spiral — signal wound around origin at probe frequency';
+    destroy3D();
+  }
+}
+
+// ═══════════════════════════════════════════
+//  NAV
+// ═══════════════════════════════════════════
+function switchPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach((t,i) => {
+    t.classList.toggle('active', ['explorer','concept','quiz'][i] === name);
+  });
+}
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  initControls();
+  renderQuiz();
+  redraw();
+});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</body>
+</html>
